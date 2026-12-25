@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cabo Punktezähler</title>
+<meta name="description" content="Punktezähler für das Kartenspiel Cabo, 2 bis 5 Personen, ohne Anmeldung.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#23502f"><meta name="apple-mobile-web-app-title" content="Cabo">
+<style>
+@font-face{font-family:Bitter;font-weight:500;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/bitter@5.3.1/files/bitter-latin-500-normal.woff2)}
+@font-face{font-family:Bitter;font-weight:800;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/bitter@5.3.1/files/bitter-latin-800-normal.woff2)}
+:root{color-scheme:light;--bg:#23502f;--deep:#12301b;--card:#fff;--ink:#16261a;--soft:#52655a;--line:#d5e0d7;--mint:#f4d03a;--red:#b81f30}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#fff;font:500 17px/1.5 Bitter,Georgia,serif;overflow-x:clip}
+main{max-width:760px;margin:auto;padding:20px 16px 48px}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0;color:var(--mint)}h2{font-size:22px;line-height:1.15;font-weight:800;margin:0 0 12px}
+p{margin:0 0 12px}[hidden]{display:none!important}
+button{font:inherit;font-weight:800;min-height:46px;padding:8px 18px;border-radius:10px;border:2px solid currentColor;background:none;color:inherit;cursor:pointer}
+button.go{background:var(--mint);border-color:var(--mint);color:var(--ink)}
+input{font:inherit;color:var(--ink);background:#fff;border:2px solid #86a08d;border-radius:10px;min-height:46px;padding:6px 12px;width:100%}
+:focus-visible{outline:3px solid #ff8a1f;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sheet{background:var(--card);color:var(--ink);border-radius:16px;padding:18px 16px;margin-top:20px}
+.sheet button.go{background:var(--red);border-color:var(--red);color:#fff}
+.err{color:#b00020;font-weight:800;margin:10px 0 0}.err:empty{display:none}.soft{color:var(--soft);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header button{white-space:nowrap;flex:none}header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#msg{margin:16px 0 0;font-size:19px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:16px}
+.c{background:#fff;color:var(--ink);border-radius:12px;padding:10px 8px 12px;text-align:center;box-shadow:0 5px 0 var(--deep);min-height:128px;display:flex;flex-direction:column;justify-content:space-between}
+.c b{font-size:46px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.c span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.c small{font-size:14px;color:var(--soft)}
+.c.top{background:var(--mint)}.c.top small{color:var(--ink)}
+#ask{background:var(--mint);color:var(--ink);border-radius:14px;padding:14px 16px;margin-top:16px}
+</style>
+<header><h1>Cabo Punktezähler</h1><button id="share" hidden>QR-Code</button></header>
+<section id="ask" hidden><p><b>Spielstand aus dem QR-Code laden?</b> <span id="askt"></span></p><div class="row"><button id="yes">Laden</button><button id="no">Meinen behalten</button></div></section>
+<p id="msg" role="status" hidden></p><div id="cards" hidden></div>
+
+<style>.n{display:grid;grid-template-columns:1fr 46px;gap:8px;margin-bottom:10px}.n button{padding:0;border-color:var(--line)}</style>
+<section class="sheet" id="setup" hidden><h2>Wer spielt mit?</h2><div id="names"></div>
+<div class="row"><button id="add">Person hinzufügen</button><button class="go" id="start">Spiel starten</button></div><p class="err" id="e1" role="alert"></p>
+<details style="margin-top:18px"><summary>Spielstand-Code eingeben</summary><div class="row" style="margin-top:10px"><input id="code" style="flex:1 1 180px" aria-label="Link oder Code" placeholder="Link oder Code einfügen" autocomplete="off"><button id="load">Laden</button></div><p class="err" id="e3" role="alert"></p></details></section>
+
+<style>
+.e{display:grid;grid-template-columns:minmax(0,1fr) 76px auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.e label{font-weight:800;overflow:hidden;text-overflow:ellipsis}.e small{display:block;color:var(--soft);font-weight:500;font-size:14px}
+.e input{text-align:center;font-size:20px;font-weight:800}
+.e button{padding:8px 12px;border-color:#86a08d}.e button[aria-pressed=true]{background:var(--mint);border-color:var(--ink)}
+</style>
+<section class="sheet" id="entry" hidden><h2 id="et"></h2><p class="soft">Summe der eigenen Karten eintragen und antippen, wer „Cabo“ gesagt hat. Die 50 (zwei 12er, zwei 13er) zählt automatisch als Kamikaze.</p><div id="rows"></div><p class="err" id="e2" role="alert"></p>
+<div class="row" style="margin-top:14px"><button class="go" id="save">Runde eintragen</button><button id="cancel" hidden>Abbrechen</button><button id="del" hidden>Runde löschen</button></div></section>
+
+<style>.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;table-layout:fixed}th,td{padding:7px 3px;text-align:center;border-bottom:1px solid var(--line)}th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}td b{display:block;font-size:18px;line-height:1.2}td small{font-size:13px;color:var(--soft)}td button{min-height:44px;width:44px;padding:0;border-color:var(--line)}</style>
+<section class="sheet" id="hist" hidden><h2>Runden</h2><div class="scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div><p class="soft" style="margin-top:10px">Groß: Gesamtstand. Klein: Punkte der Runde. Zum Ändern auf die Rundennummer tippen.</p></section>
+
+<style>#qr{background:#fff;max-width:340px;margin:0 auto}#qr svg{display:block;width:100%;height:auto}#out{font-size:14px}</style>
+<section class="sheet" id="qrs" hidden><h2>Spielstand weitergeben</h2><p>Mit der Handykamera scannen. Es wird der jetzige Stand geladen; spätere Runden kommen erst mit einem neuen Scan an.</p><div id="qr" role="img" aria-label="QR-Code mit dem Spielstand"></div>
+<p class="soft" style="margin-top:12px">Lädt der Stand nicht von selbst, diesen Link unter „Spielstand-Code eingeben“ einfügen:</p><input id="out" readonly aria-label="Link zum Spielstand"><div class="row" style="margin-top:10px"><button class="go" id="copy">Link kopieren</button><button id="hide">Schließen</button></div></section>
+
+<div class="row" id="foot" style="margin-top:24px" hidden><button id="again">Neues Spiel</button><span class="row" id="sure" hidden>Alle Runden löschen? <button class="go" id="same">Gleiche Personen</button><button id="other">Andere Personen</button><button id="nah">Nein</button></span></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA" crossorigin="anonymous"></script>
+<script>{
+const URL0=location.href.split('#')[0],KEY='cabo1',$=i=>document.getElementById(i),
+ esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+let names=['',''],g=null,edit=-1,caller=-1,draft=[],inc=null,qrOpen=false;
+// Punkte einer Runde: 0 für die niedrigste Summe, +5 für falsches Cabo, 50 = Kamikaze
+function pts({s,c}){const k=s.indexOf(50);if(k>=0)return s.map((_,i)=>i==k?0:50);
+ const m=Math.min(...s);if(s[c]===m)return s.map((v,i)=>i==c?0:v);
+ return s.map((v,i)=>v===m?0:v+(i==c?5:0))}
+function run(){let t=g.p.map(()=>0),end=-1;const rows=g.r.map((r,n)=>{const q=pts(r);t=t.map((v,i)=>v+q[i]===100?50:v+q[i]);if(end<0&&t.some(v=>v>100))end=n;return{q,t}});return{t,rows,end}}
+// Spielstand als kurzer Text nur aus Buchstaben und Ziffern
+const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function enc(g){const b=[1,g.p.length];for(const n of g.p){const u=new TextEncoder().encode(n);b.push(u.length,...u)}for(const r of g.r)b.push(...r.s,r.c<0?255:r.c);
+ let x=0n,o='';for(const v of b)x=x*256n+BigInt(v);while(x){o=A[Number(x%62n)]+o;x/=62n}return'g-'+o}
+function dec(t){try{const m=/(?:^|#)\s*g-([0-9A-Za-z]{4,3000})\s*$/.exec(t);if(!m)return null;let x=0n;for(const c of m[1])x=x*62n+BigInt(A.indexOf(c));
+ const b=[];while(x){b.unshift(Number(x%256n));x/=256n}if(b.shift()!==1)return null;const n=b.shift();if(!(n>=2&&n<=5))return null;
+ const p=[];for(let i=0;i<n;i++){const l=b.shift();if(!l||l>b.length)return null;p.push(new TextDecoder().decode(new Uint8Array(b.splice(0,l))).slice(0,12))}
+ if(b.length%(n+1))return null;const r=[];while(b.length){const s=b.splice(0,n),c=b.shift();if(s.some(v=>v>50)||(c!==255&&c>=n))return null;r.push({s,c:c===255?-1:c})}return{p,r}}catch{return null}}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({names,g}))}catch{}};
+function drawNames(){$('names').innerHTML=names.map((n,i)=>`<div class="n"><input id="n${i}" data-i="${i}" maxlength="12" value="${esc(n)}" placeholder="Name ${i+1}" aria-label="Name ${i+1}" autocomplete="off"><button data-x="${i}" aria-label="Person ${i+1} entfernen" ${names.length<3?'disabled style="opacity:.35"':''}>×</button></div>`).join('');$('add').hidden=names.length>4}
+function drawRows(){$('et').textContent=edit<0?`Runde ${g.r.length+1}`:`Runde ${edit+1} ändern`;
+ $('rows').innerHTML=g.p.map((n,i)=>`<div class="e"><label for="s${i}">${esc(n)}<small id="p${i}"></small></label><input id="s${i}" data-i="${i}" inputmode="numeric" maxlength="2" placeholder="–" autocomplete="off" value="${esc(draft[i]??'')}"><button data-c="${i}" aria-pressed="${caller==i}">Cabo</button></div>`).join('');
+ $('save').textContent=edit<0?'Runde eintragen':'Änderung speichern';$('cancel').hidden=$('del').hidden=edit<0;$('e2').textContent='';prev()}
+const val=i=>/^\d{1,2}$/.test((draft[i]??'').trim())&&+draft[i]<=50?+draft[i]:null;
+function prev(){const s=g.p.map((_,i)=>val(i)),ok=!s.includes(null)&&(caller>=0||s.includes(50)),q=ok?pts({s,c:caller}):[];g.p.forEach((_,i)=>$('p'+i).textContent=ok?`${q[i]} ${q[i]==1?'Punkt':'Punkte'}`:'')}
+function draw(){const on=!!g;$('setup').hidden=on;for(const i of['share','msg','cards','foot'])$(i).hidden=!on;$('sure').hidden=true;$('again').hidden=false;$('ask').hidden=!inc;
+ if(!on){for(const i of['entry','hist','qrs'])$(i).hidden=true;drawNames();return}
+ const{t,rows,end}=run(),lo=Math.min(...t),over=end>=0,has=rows.length>0;
+ $('cards').innerHTML=g.p.map((n,i)=>`<div class="c${has&&t[i]==lo?' top':''}"><span>${esc(n)}</span><b>${t[i]}</b><small>${has&&t[i]==lo?(over?'gewinnt':'führt'):over&&t[i]>100?'über 100':'Punkte'}</small></div>`).join('');
+ const win=g.p.filter((_,i)=>t[i]==lo);let m='Noch keine Runde gespielt.';
+ if(over)m=`Spielende! ${win.join(' und ')} ${win.length>1?'gewinnen':'gewinnt'} mit ${lo} Punkten.`;
+ else if(has){const q=rows.at(-1).q,z=g.p.map((_,i)=>i).filter(i=>q[i]==0),mt=Math.min(...z.map(i=>t[i])),w=z.filter(i=>t[i]==mt);m=w.length==1?`${g.p[w[0]]} beginnt die nächste Runde.`:`Auslosen, wer beginnt: ${w.map(i=>g.p[i]).join(' oder ')}.`}
+ $('msg').textContent=m;$('entry').hidden=over&&edit<0;if(!$('entry').hidden)drawRows();
+ $('hist').hidden=!has;$('th').innerHTML='<tr><th>Runde</th>'+g.p.map(n=>`<th>${esc(n)}</th>`).join('')+'</tr>';
+ $('tb').innerHTML=rows.map((r,n)=>`<tr><td><button data-e="${n}" aria-label="Runde ${n+1} ändern">${n+1}</button></td>${r.q.map((q,i)=>`<td><b>${r.t[i]}</b><small>+${q}</small></td>`).join('')}</tr>`).reverse().join('');
+ $('qrs').hidden=!qrOpen;if(qrOpen)drawQR()}
+function drawQR(){const u=URL0+'#'+enc(g);$('out').value=u;$('copy').textContent='Link kopieren';try{const q=qrcode(0,'L');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true})}catch{$('qr').textContent='Für einen QR-Code ist der Spielstand zu lang. Bitte den Link kopieren.'}}
+const clear=()=>{edit=-1;caller=-1;draft=[]};
+function take(x){g=x;names=[...x.p];inc=null;qrOpen=false;clear();keep();draw()}
+$('names').oninput=e=>{names[e.target.dataset.i]=e.target.value;keep()};
+$('names').onclick=e=>{const x=e.target.dataset.x;if(x!=null&&names.length>2){names.splice(x,1);keep();drawNames()}};
+$('add').onclick=()=>{names.push('');drawNames();$('n'+(names.length-1)).focus()};
+$('start').onclick=()=>{const p=names.map((n,i)=>n.trim()||`Person ${i+1}`);if(new Set(p).size<p.length)return $('e1').textContent='Bitte jeden Namen nur einmal verwenden.';$('e1').textContent='';names=p;g={p:[...p],r:[]};clear();keep();draw()};
+$('load').onclick=()=>{const x=dec($('code').value);if(!x)return $('e3').textContent='Der Code ist unvollständig oder falsch.';$('e3').textContent='';$('code').value='';take(x)};
+$('rows').oninput=e=>{draft[e.target.dataset.i]=e.target.value;prev()};
+$('rows').onclick=e=>{const c=e.target.dataset.c;if(c==null)return;caller=caller==c?-1:+c;document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==caller));prev()};
+$('save').onclick=()=>{const s=g.p.map((_,i)=>val(i)),b=s.indexOf(null);if(b>=0){$('e2').textContent=`Bei ${g.p[b]} fehlt eine Summe von 0 bis 50.`;$('s'+b).focus();return}
+ if(caller<0&&!s.includes(50))return $('e2').textContent='Bitte antippen, wer „Cabo“ gesagt hat.';
+ if(s.filter(v=>v==50).length>1)return $('e2').textContent='Nur eine Person kann 50 haben.';
+ if(edit<0)g.r.push({s,c:caller});else g.r[edit]={s,c:caller};clear();keep();draw();scrollTo(0,0)};
+$('cancel').onclick=()=>{clear();draw()};$('del').onclick=()=>{g.r.splice(edit,1);clear();keep();draw()};
+$('tb').onclick=e=>{const n=e.target.dataset.e;if(n==null)return;edit=+n;caller=g.r[n].c;draft=g.r[n].s.map(String);draw();$('entry').scrollIntoView()};
+$('share').onclick=()=>{qrOpen=true;draw();$('qrs').scrollIntoView()};$('hide').onclick=()=>{qrOpen=false;draw();scrollTo(0,0)};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('copy').textContent='Kopiert'}catch{$('out').select();$('copy').textContent='Bitte von Hand kopieren'}};
+$('again').onclick=()=>{$('sure').hidden=false;$('again').hidden=true};$('nah').onclick=()=>draw();
+const reset=k=>{names=[...g.p];g=k?{p:[...g.p],r:[]}:null;qrOpen=false;clear();keep();draw();scrollTo(0,0)};
+$('same').onclick=()=>reset(1);$('other').onclick=()=>reset(0);
+$('yes').onclick=()=>take(inc);$('no').onclick=()=>{inc=null;draw()};
+function fromHash(){const h=location.hash;if(!h.startsWith('#g-'))return;let seen='';try{seen=localStorage.getItem(KEY+'h')}catch{}if(seen===h)return;const x=dec(h);if(!x)return;try{localStorage.setItem(KEY+'h',h)}catch{}
+ if(g&&g.r.length&&enc(g)!==enc(x)){inc=x;$('askt').textContent=`${x.p.join(', ')} · ${x.r.length} ${x.r.length==1?'Runde':'Runden'}`;draw()}else take(x)}
+function boot(d){let s=d?.names?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+ if(s){names=s.names||names;g=s.g||null;if(d?.names){edit=d.edit;caller=d.caller;draft=d.draft}}draw();fromHash()}
+addEventListener('hashchange',fromHash);
+boot();
+// iPhone-Icon braucht PNG: aus icon.svg erzeugen
+const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=180;c.getContext('2d').drawImage(im,0,0,180,180);const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL();document.head.append(l)};im.src='icon.svg';
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}</script></body></html>
